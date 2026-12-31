@@ -1,65 +1,24 @@
-name: NetProbe CI
-
-on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
-
-permissions:
-  contents: read
-  packages: write
-
-jobs:
-  test-and-build:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Install dependencies
-        run: pip install -r requirements.txt
-
-      - name: Run unit tests
-        run: python -m pytest -v
-
-      - name: Log in to GitHub Container Registry
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build and push Docker image
-        run: |
-          IMAGE="ghcr.io/mashharawi/nextjs2"
-          docker build -t "${IMAGE}:${{ github.sha }}" -t "${IMAGE}:latest" .
-          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref }}" = "refs/heads/main" ]; then
-            docker push "${IMAGE}:${{ github.sha }}"
-            docker push "${IMAGE}:latest"
-          fi
-
+python3 -c '
+p = ".github/workflows/ci-cd.yml"
+head = open(p).read().split("\n  deploy:\n")[0]
+deploy = """
   deploy:
     needs: test-and-build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    if: github.event_name == '\''push'\'' && github.ref == '\''refs/heads/main'\''
+    runs-on: self-hosted
     steps:
-      - name: Pull and restart NetProbe over SSH
-        uses: appleboy/ssh-action@v1.2.0
-        with:
-          host: ${{ secrets.DEPLOY_HOST }}
-          username: ${{ secrets.DEPLOY_USER }}
-          key: ${{ secrets.DEPLOY_SSH_KEY }}
-          script: |
-            docker logout ghcr.io || true
-            docker pull ghcr.io/mashharawi/nextjs2:latest
-            docker rm -f netprobe || true
-            docker run -d --name netprobe --restart unless-stopped -p 8000:8000 ghcr.io/mashharawi/nextjs2:latest
-            sleep 2
-            curl -sf http://127.0.0.1:8000/health
+      - name: Pull and restart NetProbe on mash
+        run: |
+          docker logout ghcr.io || true
+          docker pull ghcr.io/mashharawi/nextjs2:latest
+          docker rm -f netprobe || true
+          docker run -d --name netprobe --restart unless-stopped -p 8000:8000 ghcr.io/mashharawi/nextjs2:latest
+          sleep 2
+          curl -sf http://127.0.0.1:8000/health
+"""
+open(p, "w").write(head + "\n" + deploy.lstrip("\n"))
+'
+
+git add .github/workflows/ci-cd.yml
+git commit -m "Run deploy job on self-hosted Ubuntu runner"
+git push
