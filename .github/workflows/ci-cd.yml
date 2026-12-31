@@ -61,5 +61,5 @@ jobs:
             docker pull ghcr.io/mashharawi/nextjs2:latest
             docker rm -f netprobe || true
             docker run -d --name netprobe --restart unless-stopped -p 8000:8000 ghcr.io/mashharawi/nextjs2:latest
-            curl "http://100.84.123.71:8000/health"
-
+            sleep 2
+            curl -sf http://127.0.0.1:8000/health
