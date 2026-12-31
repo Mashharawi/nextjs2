@@ -44,3 +44,22 @@ jobs:
             docker push "${IMAGE}:${{ github.sha }}"
             docker push "${IMAGE}:latest"
           fi
+
+  deploy:
+    needs: test-and-build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pull and restart NetProbe over SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          script: |
+            docker logout ghcr.io || true
+            docker pull ghcr.io/mashharawi/nextjs2:latest
+            docker rm -f netprobe || true
+            docker run -d --name netprobe --restart unless-stopped -p 8000:8000 ghcr.io/mashharawi/nextjs2:latest
+            curl "http://100.84.123.71:8000/health"
+
