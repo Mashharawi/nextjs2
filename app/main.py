@@ -6,7 +6,7 @@ app = FastAPI(title="NetProbe API", version="1.0.0")
 
 @app.get("/health")
 def health() -> dict[str, str]:
-    return {"status": "ok"}
+    return {"status": "broken"}
 
 
 @app.get("/probe/tcp")
